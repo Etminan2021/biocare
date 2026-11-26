@@ -1,2 +1,47 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Snapchat OAuth | Biocare</title><style>body{font-family:system-ui,sans-serif;background:#f5f8f6;color:#163c2e;display:grid;place-items:center;min-height:100vh;margin:0}main{background:white;padding:28px;border:1px solid #dce8e1;border-radius:20px;margin:24px;max-width:560px}p{line-height:1.7}</style></head><body><main><h1>Biocare — Snapchat</h1><p id="status">صفحة إعادة التوجيه جاهزة. الربط الخلفي لم يُفعّل بعد.</p></main><script>(()=>{const p=new URLSearchParams(location.search);const received=p.has('code')||p.has('error');if(location.search||location.hash)history.replaceState(null,'',location.pathname);if(received)document.getElementById('status').textContent='لم يكتمل التفويض. خدمة الربط الخلفية غير مفعلة؛ يرجى إعادة المحاولة بعد تفعيلها.';})();</script></body></html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Snapchat OAuth | Biocare</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#f5f8f6;color:#163c2e;display:grid;place-items:center;min-height:100vh;margin:0}
+    main{background:white;padding:28px;border:1px solid #dce8e1;border-radius:20px;margin:24px;max-width:560px}
+    p{line-height:1.7}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Biocare — Snapchat</h1>
+    <p id="status">جارٍ إكمال ربط Snapchat مع Biocare CRM…</p>
+  </main>
+  <script>
+  (() => {
+    const params = new URLSearchParams(location.search);
+    const code = params.get('code') || '';
+    const state = params.get('state') || '';
+    const error = params.get('error') || '';
+    const status = document.getElementById('status');
+
+    if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+
+    if (error) {
+      status.textContent = 'لم تتم الموافقة على التفويض في Snapchat. ارجع إلى Biocare CRM وأعد المحاولة.';
+      return;
+    }
+    if (!code || !state || code.length > 4096 || state.length > 100) {
+      status.textContent = 'بيانات التفويض غير مكتملة. ابدأ الربط من داخل Biocare CRM.';
+      return;
+    }
+
+    const callback = new URL('https://biocare-lis-staging.wild-butterfly-9d21.workers.dev/api/v1/integrations/snapchat/oauth/callback');
+    callback.searchParams.set('code', code);
+    callback.searchParams.set('state', state);
+    location.replace(callback.toString());
+  })();
+  </script>
+</body>
+</html>
