@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#155b3f">
+  <meta name="description" content="متجر بيوكير لزوار تيك توك — اختر التحاليل والباقات وأكمل الحجز والدفع بأمان.">
+  <link rel="canonical" href="https://biocaredx.com/tiktok/">
+  <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="store.css?v=1">
+  <title>متجر بيوكير | TikTok</title>
+</head>
+<body>
+  <header class="store-header">
+    <a class="brand" href="../" aria-label="مختبرات بيوكير الطبية"><img src="../logo-full.png" alt="مختبرات بيوكير الطبية"></a>
+    <button class="cart-shortcut" type="button" id="headerCart" aria-label="فتح السلة"><span aria-hidden="true">🛒</span><b id="headerCartCount">0</b></button>
+  </header>
+  <main>
+    <section class="hero"><div class="hero-copy">
+      <span class="source-badge"><i aria-hidden="true">♪</i> لزوار TikTok</span>
+      <h1>تحاليلك أقرب،<br><em>وراحة بالك أهم.</em></h1>
+      <p>اختر التحاليل أو الباقات، ثم أكمل الحجز والدفع عبر بوابة بيوكير الآمنة.</p>
+      <div class="trust-row"><span>✓ أسعار واضحة</span><span>✓ دفع آمن</span><span>✓ حجز مباشر</span></div>
+    </div></section>
+    <section class="catalog-shell" aria-labelledby="catalogTitle">
+      <div class="catalog-heading"><div><span>كتالوج بيوكير</span><h2 id="catalogTitle">ماذا تحتاج اليوم؟</h2></div><small id="resultCount">جارٍ تحميل الكتالوج…</small></div>
+      <div class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input id="storeSearch" type="search" autocomplete="off" placeholder="ابحث باسم التحليل أو الباقة"></div>
+      <div class="tabs" role="tablist" aria-label="نوع المنتجات"><button class="tab is-active" type="button" data-kind="packages" role="tab" aria-selected="true">الباقات</button><button class="tab" type="button" data-kind="tests" role="tab" aria-selected="false">التحاليل</button></div>
+      <div class="quick-filters" id="quickFilters" aria-label="التصنيفات"></div>
+      <div class="product-grid" id="productGrid" aria-live="polite"></div>
+      <button class="load-more" type="button" id="loadMore" hidden>عرض المزيد</button>
+    </section>
+  </main>
+  <div class="cart-panel" id="cartPanel" hidden>
+    <button class="cart-panel-backdrop" type="button" id="closeCartBackdrop" aria-label="إغلاق السلة"></button>
+    <section class="cart-sheet" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head"><div><span>طلبك</span><h2 id="cartTitle">سلة بيوكير</h2></div><button type="button" id="closeCart" aria-label="إغلاق">×</button></div>
+      <div id="cartItems" class="cart-items"></div>
+      <div class="cart-summary"><span>الإجمالي المعروف</span><strong id="cartTotal">0 ر.س</strong></div>
+      <p class="cart-note">قد تتطلب بعض التحاليل تأكيد السعر. تضاف ضريبة القيمة المضافة للمقيمين.</p>
+      <button class="checkout" type="button" id="checkoutButton">إكمال الحجز والدفع الآمن</button>
+    </section>
+  </div>
+  <button class="floating-cart" type="button" id="floatingCart" hidden><span><b id="floatingCount">0</b> عناصر</span><strong>عرض السلة</strong><span id="floatingTotal">0 ر.س</span></button>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="../catalog.js?v=9"></script>
+  <script src="store.js?v=1"></script>
+</body>
+</html>
