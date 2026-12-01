@@ -1907,6 +1907,17 @@
         }
       };
 
+    const requestedView =
+      new URLSearchParams(
+        window.location.search
+      ).get("open");
+
+    if (
+      requestedView === "booking"
+    ) {
+      window.go("booking");
+    }
+
     try {
 
       if (
