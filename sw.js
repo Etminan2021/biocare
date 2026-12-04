@@ -3,7 +3,7 @@
 // Public static patient-app files only. Never intercept account, payment,
 // medical report, or integration traffic, including auth return URL queries.
 const CACHE_PREFIX = 'biocare-patient-experience-';
-const CACHE = CACHE_PREFIX + 'v17-reports';
+const CACHE = CACHE_PREFIX + 'v18-patient-modules';
 const SCOPE = new URL(self.registration.scope);
 const PUBLIC = new Map(Object.entries({
   'app.html': ['', 'text/html'],
@@ -13,13 +13,13 @@ const PUBLIC = new Map(Object.entries({
   'catalog.js': ['9', 'javascript'],
   'catalog-medical-details.js': ['5', 'javascript'],
   'catalog-details-ui.js': ['6', 'javascript'],
-  'app.js': ['12', 'javascript'],
-  'profile.js': ['2 3', 'javascript'],
+  'app.js': ['13', 'javascript'],
+  'profile.js': ['4', 'javascript'],
   'saleem.js': ['3', 'javascript'],
   'services.js': ['1', 'javascript'],
-  'biocare-cloud.js': ['5', 'javascript'],
-  'biocare-location.js': ['2', 'javascript'],
-  'biocare-team-provider.js': ['1', 'javascript'],
+  'biocare-cloud.js': ['6', 'javascript'],
+  'biocare-location.js': ['3', 'javascript'],
+  'biocare-team-provider.js': ['2', 'javascript'],
   'biocare-cms.js': ['22', 'javascript'],
   'biocare-intro.js': ['1', 'javascript'],
   'biocare-booking.js': ['7 9', 'javascript'],
