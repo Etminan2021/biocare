@@ -20,16 +20,15 @@ const reportHtml=r=>'<div class="bio-care-shell" data-private-clinical-report><h
 window.biocareOpenPrivateReport=async button=>{
  const card=button?.closest('[data-order]'), booking=card?.dataset.order;
  if(!booking||button.disabled)return;
- const accessUser=()=>typeof authUser!=='undefined'?authUser?.id:null;
  card.querySelector('.bc-report-feedback')?.remove();
  const state=document.createElement('p');state.className='bc-report-feedback';state.setAttribute('role','status');state.textContent='جارٍ التحقق من التقرير...';
  button.disabled=true;button.after(state);
  try{
-   const db=await getClient();
-   const signedIn=accessUser();
+   const {db,owner}=await ownedContext();
+   if(!currentTarget(card,owner))return;
    const {data,error}=await db.functions.invoke('private-patient-report',{body:{bookingId:booking}});
    // Never show a response after the modal or authenticated patient changes.
-   if(!card.isConnected||!signedIn||accessUser()!==signedIn)return;
+   if(!currentTarget(card,owner))return;
    if(error||data?.ok!==true||!data.report){state.textContent='التقرير غير متاح للعرض الآن.';return}
    state.remove();
    openModal(reportHtml(data.report));
@@ -88,21 +87,29 @@ window.showAppointments=async()=>{
 };
 
 let bcOrdersRefreshTimer=null;
-async function refreshVisibleOrders(el,owner,timer){
- if(!currentTarget(el,owner)){clearInterval(timer);if(bcOrdersRefreshTimer===timer)bcOrdersRefreshTimer=null;return}
- try{
-  const {db}=await ownedContext();if(!currentTarget(el,owner))return;
-  const {data,error}=await db.from('care_orders').select(orderColumns).eq('patient_id',owner.id).order('created_at',{ascending:false}).limit(30);
-  if(error||!currentTarget(el,owner))return;
-  for(const o of data||[]){
-   const card=[...el.querySelectorAll('[data-order]')].find(x=>x.dataset.order===o.order_number);if(!card)continue;
-   const s=card.querySelector('.bc-order-status'),u=card.querySelector('.bc-order-updated');if(s)s.textContent=statusLabel(o);if(u)u.textContent='آخر تحديث: '+new Date(o.updated_at).toLocaleString('ar-SA');
-   const existing=card.querySelector('.bc-report-btn');if(existing?.classList.contains('bc-private-report')&&!['ready','completed'].includes(o.status))existing.remove();if(!existing){const report=resultButton(o);if(report)card.insertAdjacentHTML('beforeend',report)}
-   const existingMap=card.querySelector('.bc-map-btn'),nextMap=liveVisitButton(o);
-   if(existingMap&&!nextMap)existingMap.remove();
-   else if(!existingMap&&nextMap)card.insertAdjacentHTML('beforeend',nextMap);
-  }
- }catch(_){}
+const ordersMarkup=rows=>rows?.length?rows.map(statusCard).join(''):'<p class="muted">لا توجد طلبات مرتبطة بحسابك بعد. الطلبات المرسلة عبر واتساب لا تظهر إلا بعد تسجيلها في النظام.</p>';
+const readOrders=({db,owner})=>db.from('care_orders').select(orderColumns).eq('patient_id',owner.id).order('created_at',{ascending:false}).limit(30);
+function watchOrders(el,ctx,initialMarkup){
+ let lastMarkup=initialMarkup, pending=false;
+ const active=()=>bcOrdersRefreshTimer===timer&&currentTarget(el,ctx.owner);
+ const timer=setInterval(async()=>{
+  if(!active()){clearInterval(timer);if(bcOrdersRefreshTimer===timer)bcOrdersRefreshTimer=null;return}
+  if(pending)return;
+  pending=true;
+  try{
+   const {data,error}=await readOrders(ctx);
+   if(error||!active())return;
+   const markup=ordersMarkup(data);
+   // Preserve an in-flight report action and untouched controls. Reconcile the
+   // full latest list on later polls, including new/removed orders and links.
+   if(markup!==lastMarkup&&!el.querySelector('.bc-private-report:disabled')){
+    el.innerHTML=markup;
+    lastMarkup=markup;
+   }
+  }catch(_){/* Keep the last good list during temporary failures. */}
+  finally{pending=false}
+ },10000);
+ bcOrdersRefreshTimer=timer;
 }
 
 window.BIOCARE_ORDER_PROVIDER={async getOrder(number){
@@ -127,10 +134,11 @@ window.biocareMyOrders=async()=>{
  let owner=patientIdentity();
  try{
   const ctx=await ownedContext();owner=ctx.owner;if(!currentTarget(el,owner))return;
-  const {data,error}=await ctx.db.from('care_orders').select(orderColumns).eq('patient_id',owner.id).order('created_at',{ascending:false}).limit(30);
+  const {data,error}=await readOrders(ctx);
   if(!currentTarget(el,owner))return;if(error)throw error;
-  el.innerHTML=data?.length?data.map(statusCard).join(''):'<p class="muted">لا توجد طلبات مرتبطة بحسابك بعد. الطلبات المرسلة عبر واتساب لا تظهر إلا بعد تسجيلها في النظام.</p>';
-  const timer=setInterval(()=>refreshVisibleOrders(el,owner,timer),10000);bcOrdersRefreshTimer=timer;
+  const markup=ordersMarkup(data);
+  el.innerHTML=markup;
+  watchOrders(el,ctx,markup);
  }catch(error){patientFailure(el,owner,error,'تعذر تحميل الطلبات. حاول مرة أخرى.')}
 };
 window.showNotifications=async()=>{

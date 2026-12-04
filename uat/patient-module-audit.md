@@ -34,3 +34,7 @@ fees or clinic data are part of this review.
 - Prior releases remain separate: #14 foundation, #16 private report and the
   payment review. Do not promote this branch until the current owner-authorized
   isolated environment verifies booking + notifications + actual auth.
+
+## Follow-up: open order list reconciliation
+- An open order list now reflects new, changed and removed orders, including report-button availability, without closing and reopening the screen. Polls do not overlap, temporary failures keep the previous list, and a report already opening is not interrupted by a refresh. Auth scope continues to use the current patient-session epoch.
+- Three targeted synthetic tests cover the order lifecycle, polling, and invalidation. This change does not alter booking, result signing, provider behavior, or payment.
