@@ -2,6 +2,17 @@
 const CATALOG = window.BIOCARE_CATALOG || {tests:[],packages:[],testCategories:[],packageCategories:[]};
 const TESTS = CATALOG.tests || [];
 const PACKAGES = CATALOG.packages || [];
+
+// Commerce display only: retain the legacy row, code, price and existing carts.
+// Fail open if the approved reference or any identifying duplicate metadata changes.
+function isSuppressedDuplicateTest(test) {
+ return test?.code === 'تعداد الدم الكامل (CBC)' &&
+   test.name === 'تعداد الدم الكامل (CBC)' &&
+   test.official === false &&
+   test.priceSource === 'أسعار تحاليل والباقات (1).xlsx' &&
+   test.price === 55 &&
+   TESTS.some(item => item.code === 'CBC' && item.official === true && item.price === 49);
+}
 const BRANCHES = [
   'جازان – طريق الأمير سلطان (المطار)',
   'أبو عريش',
@@ -208,7 +219,7 @@ function renderTestsList(){
  const box=document.getElementById('testsList'); if(!box) return;
  const q=(document.getElementById('testSearch')?.value||'').trim().toLowerCase();
  const cat=document.getElementById('testCategory')?.value||'';
- const filtered=TESTS.filter(t=>(!cat||t.category===cat)&&(!q||(`${t.name} ${t.en} ${t.code}`).toLowerCase().includes(q)));
+ const filtered=TESTS.filter(t=>!isSuppressedDuplicateTest(t)&&(!cat||t.category===cat)&&(!q||(`${t.name} ${t.en} ${t.code}`).toLowerCase().includes(q)));
  const max=q||cat?300:100;
  box.innerHTML=filtered.slice(0,max).map(testCard).join('') || `<div class="empty">لا توجد نتائج مطابقة.</div>`;
  if(filtered.length>max) box.insertAdjacentHTML('beforeend',`<div class="card more-card">تم عرض أول ${max} نتيجة من ${filtered.length}. استخدم البحث لتضييق النتائج.</div>`);
@@ -313,6 +324,7 @@ function render(){
 window.go=v=>{view=v;render();window.scrollTo({top:0,behavior:'smooth'})}
 window.addTestByCode=encoded=>{
  const code=decodeURIComponent(encoded); const t=TESTS.find(x=>x.code===code); if(!t)return;
+ if(isSuppressedDuplicateTest(t)){toast('هذا الخيار لا يُضاف من جديد. ابحث عن صورة الدم الكاملة (CBC) بالسعر المعتمد.');return;}
  selected.push({type:'test',id:t.code,name:t.name,price:t.price});save();toast('تمت إضافة التحليل إلى السلة');
 }
 window.addPackageById=id=>{
