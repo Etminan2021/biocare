@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/biocare-site"
-          git archive HEAD -- . ':!.github' ':!supabase' ':!tests' ':!uat' ':!*.sql' \
+          git archive HEAD -- . ':!.github' ':!supabase' ':!tests' ':!uat' ':!*.sql' ':!docs-paytabs-isolated-acceptance.md' \
             | tar -xf - -C "$RUNNER_TEMP/biocare-site"
           test -f "$RUNNER_TEMP/biocare-site/app.html"
           test -f "$RUNNER_TEMP/biocare-site/patient-app.html"
