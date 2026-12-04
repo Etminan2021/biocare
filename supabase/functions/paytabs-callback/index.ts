@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+import { readPaytabsEnvironment } from "../_shared/paytabs-env.ts";
+
 const MAX_BODY_BYTES = 131_072;
 type JsonRecord = Record<string, unknown>;
 
@@ -59,41 +61,18 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ message: "Method not allowed", code: "METHOD_NOT_ALLOWED" }, 405);
   }
 
-  const profileIdRaw = Deno.env.get("PAYTABS_PROFILE_ID")?.trim();
-  let serverKey = Deno.env.get("PAYTABS_SERVER_KEY")?.split(String.fromCharCode(10)).join("").split(String.fromCharCode(13)).join("").trim();
-  const baseUrlRaw = Deno.env.get("PAYTABS_BASE_URL")?.trim();
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const config = readPaytabsEnvironment(n => Deno.env.get(n));
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-  if (!profileIdRaw || !baseUrlRaw || !supabaseUrl || !serviceRoleKey) {
-    console.error("PayTabs callback configuration is incomplete");
+  if (!config || !serviceRoleKey) {
     return jsonResponse({ message: "Server configuration error", code: "CONFIG_ERROR" }, 500);
   }
-
-  const profileId = Number(profileIdRaw);
-  if (!Number.isSafeInteger(profileId) || profileId <= 0) {
-    return jsonResponse({ message: "Server configuration error", code: "CONFIG_ERROR" }, 500);
-  }
-
-  let queryEndpoint: URL;
-  try {
-    const baseUrl = new URL(baseUrlRaw);
-    if (baseUrl.protocol !== "https:" || baseUrl.username || baseUrl.password) throw new Error("Invalid PayTabs URL");
-    queryEndpoint = new URL("/payment/query", baseUrl.origin);
-  } catch {
-    return jsonResponse({ message: "Server configuration error", code: "CONFIG_ERROR" }, 500);
-  }
-
-  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+  const supabase = createClient(config.database, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-
-  const { data: vaultKey, error: vaultError } = await supabase.rpc("care_get_paytabs_server_key");
-  if (!vaultError && vaultKey) {
-    serverKey = String(vaultKey)
-      .split(String.fromCharCode(10)).join("")
-      .split(String.fromCharCode(13)).join("")
-      .trim();
+  let serverKey = config.serverKey;
+  if (!config.test) {
+    const { data: vaultKey, error: vaultError } = await supabase.rpc("care_get_paytabs_server_key");
+    if (!vaultError && vaultKey) serverKey = String(vaultKey).trim().replace(/[\r\n]/g, "");
   }
   if (!serverKey) {
     return jsonResponse({ message: "Server configuration error", code: "CONFIG_ERROR" }, 500);
@@ -150,14 +129,15 @@ Deno.serve(async (req: Request) => {
 
   let paytabsResponse: Response;
   try {
-    paytabsResponse = await fetch(queryEndpoint, {
+    paytabsResponse = await fetch(config.queryEndpoint, {
+      redirect: "error",
       method: "POST",
       headers: {
         Authorization: serverKey,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify({ profile_id: profileId, tran_ref: tranRef }),
+      body: JSON.stringify({ profile_id: config.profileId, tran_ref: tranRef }),
     });
   } catch {
     return jsonResponse({ message: "Unable to verify transaction", code: "PAYTABS_QUERY_UNAVAILABLE" }, 502);
@@ -184,6 +164,8 @@ Deno.serve(async (req: Request) => {
 
   if (
     verifiedTranRef !== tranRef ||
+    stringValue(queryData.tran_type)?.toLowerCase() !== "sale" ||
+    (queryData.profile_id != null && String(queryData.profile_id) !== String(config.profileId)) ||
     verifiedCartId !== cartId ||
     verifiedCurrency?.toUpperCase() !== "SAR" ||
     String(payment.currency).toUpperCase() !== "SAR" ||

@@ -1,0 +1,22 @@
+# Biocare PayTabs: release and test acceptance
+
+The deployed checkout creator previously accepted the old GitHub Pages browser origin only. The original patient app on biocaredx.com needs PayTabs creation and callback code deployed together from this source after isolated acceptance.
+
+## Isolated setup
+
+- Use a separate, approved Supabase Free project with synthetic records only. Do not import production records, credentials or Vault contents.
+- Use PayTabs Dashboard **Test Profile** credentials only. Keep them in the isolated Edge function's server-side environment; do not post them in GitHub, the browser code, chat, or test output. The app cannot determine the type of a profile ID by its number. Confirm the label in the merchant dashboard before creating any session.
+- Set PAYTABS_MODE=test and PAYTABS_TEST_PROFILE_ID, PAYTABS_TEST_SERVER_KEY, PAYTABS_TEST_BASE_URL, PAYTABS_TEST_APP_URL and PAYTABS_TEST_CATALOG_URL. The catalog must point to an immutable commit of the original catalog. The test callback is derived from the isolated Supabase project URL, never the production host. Configure exactly the test site's origin. The original production host cannot run in test mode.
+- Apply the partial unique index before testing checkout initiation. It serializes duplicate attempts; do not delete historic payments to resolve a conflicting row. The launch check must show zero bookings with multiple active PayTabs payments, or these need finance reconciliation before applying the migration.
+- In live mode, keep the existing server-side Vault and endpoint configuration. Do not start with real payments until browser acceptance passed in a Test Profile and the release has been approved.
+
+## Verify before release
+
+1. On iPhone Safari, create one synthetic booking with an independently verified SAR price. Select card; confirm a hosted PayTabs page on the provider domain and that only the Test Profile is used. Never use a real card.
+2. Use the provider's approved test card to run success and rejection, verify the server callback even if Safari never returns, then test cancel and retry. Confirm an initiated payment cannot be launched twice and its verified paid status cannot revert.
+3. Confirm the test payment reaches the existing LIS booking. Check latest status remains consistent on refresh and the patient is never charged for a changed booking snapshot without reviewing the new price.
+4. Separately verify Apple Pay in a test-capable Apple account/device if offered. Test official refund/reconciliation and provider outages separately; a status simulation does not certify either.
+
+Local tests fake the provider network and never create a real PayTabs session. They cover the actual handlers, callback verification and race guards, and the actual partial unique index on isolated PostgreSQL. No configuration in the hosted app or production database is changed by this branch.
+
+Reference: [PayTabs test card guidance](https://support.paytabs.com/en/support/solutions/articles/60000712315-what-are-the-test-cards-available-to-perform-payments-) and [server-side callback behavior](https://support.paytabs.com/en/support/solutions/articles/60000805341).
