@@ -5,20 +5,23 @@ const {stripTypeScriptTypes}=require('node:module');
 const {createHmac}=require('node:crypto');
 const {runInNewContext}=require('node:vm');
 
-const source=readFileSync(new URL('file://'+__dirname+'/../supabase/functions/paytabs-callback/index.ts'),'utf8').replace(/^import .*;\s*$/gm,'');
+const shared=readFileSync(new URL('file://'+__dirname+'/../supabase/functions/_shared/paytabs-env.ts'),'utf8').replace(/^export /gm,'');
+const source=shared+'\n'+readFileSync(new URL('file://'+__dirname+'/../supabase/functions/paytabs-callback/index.ts'),'utf8').replace(/^import .*;\s*$/gm,'');
 function setup(providerStatus='A',scenario={}){
   let handler, writes=0, providerCalls=0;
   const key='qa-synthetic-paytabs-key';
   const row={id:'qa-payment',status:'pending',amount:'49.00',currency:'SAR',tran_ref:'QA-TXN',paid_at:null};
-  const env={PAYTABS_PROFILE_ID:'1',PAYTABS_SERVER_KEY:key,PAYTABS_BASE_URL:'https://paytabs.qa.invalid',
-    SUPABASE_URL:'https://db.qa.invalid',SUPABASE_SERVICE_ROLE_KEY:'fake'};
+  const env={PAYTABS_MODE:'test',PAYTABS_TEST_PROFILE_ID:'1',PAYTABS_TEST_SERVER_KEY:key,PAYTABS_TEST_BASE_URL:'https://secure.paytabs.sa',
+    PAYTABS_TEST_APP_URL:'https://app.qa.invalid/app.html',PAYTABS_TEST_CATALOG_URL:'https://raw.githubusercontent.com/Etminan2021/biocare/'+ 'a'.repeat(40)+'/catalog.js',
+    SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fake'};
   runInNewContext(stripTypeScriptTypes(source),{Response,Request,URL,TextDecoder,TextEncoder,Uint8Array,crypto,
     console:{error(){}},
     Deno:{env:{get:k=>env[k]},serve:fn=>{handler=fn}},
-    async fetch(url){
+    async fetch(url,options){
       ++providerCalls;
-      assert.equal(url.hostname,'paytabs.qa.invalid');
-      return Response.json({cart_id:'QA-CART',tran_ref:'QA-TXN',cart_currency:'SAR',cart_amount:scenario.amount||'49.00',
+      assert.equal(url.hostname,'secure.paytabs.sa');
+      assert.equal(options.redirect,'error');
+      return Response.json({tran_type:scenario.type || 'Sale',profile_id:scenario.profile ?? 1,cart_id:'QA-CART',tran_ref:'QA-TXN',cart_currency:'SAR',cart_amount:scenario.amount||'49.00',
         payment_result:{response_status:providerStatus,transaction_time:'2026-12-04T08:00:00Z'}});
     },
     createClient:()=>({async rpc(){return {data:null,error:null}},
@@ -69,4 +72,12 @@ test('bad signature and bad amount never update payment',async()=>{
   assert.equal(counts().providerCalls,0);
   assert.equal((await callback())[0],409);
   assert.equal(counts().writes,0);
+});
+
+test('verified authorization or different profile does not mark a sale as paid',async()=>{
+  for (const scenario of [{type:'Auth'},{type:'Refund'},{profile:2}]) {
+    const {callback,counts}=setup('A',scenario);
+    assert.equal((await callback())[0],409);
+    assert.equal(counts().writes,0);
+  }
 });
