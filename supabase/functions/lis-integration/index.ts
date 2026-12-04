@@ -38,10 +38,10 @@ function adminKey() {
 function toLisStatus(value: string) {
   const map: Record<string, string> = {
     received: "requested",
-    confirmed: "registered",
-    assigned: "registered",
-    en_route: "registered",
-    arrived: "registered",
+    confirmed: "confirmed",
+    assigned: "confirmed",
+    en_route: "confirmed",
+    arrived: "confirmed",
     sample_collected: "collected",
     processing: "processing",
     review: "review",

@@ -12,7 +12,7 @@ function app(n,options={}) {
   let handler;
   const rows=Array.from({length:n},(_,i)=>({
     id:uuid(i+1), order_number:'qa-'+(i+1), patient_id:null,
-    created_at:'2026-12-04T08:00:00Z',updated_at:'2026-12-04T08:00:00Z',status:'received',
+    created_at:'2026-12-04T08:00:00Z',updated_at:'2026-12-04T08:00:00Z',status:options.orderStatus||'received',
     care_payments: i===200 ? [{status:'paid'}] : [],
     care_lab_booking_items:[], care_lab_booking_details:null,
   })).reverse().concat([{id:uuid(999999),service_type:'other'}]);
@@ -69,4 +69,16 @@ test('missing or incorrect bridge credentials expose no order data',async()=>{
   assert.equal(a.queries.length,0);
   const b=app(20,{LIS_BRIDGE_KEY_SHA256:''});
   assert.equal((await b.get())[0],503);assert.equal(b.queries.length,0);
+});
+
+test('patient statuses translate to the actual LIS inbound status contract',async()=>{
+  const pairs={received:'requested',confirmed:'confirmed',assigned:'confirmed',
+    en_route:'confirmed',arrived:'confirmed',sample_collected:'collected',processing:'processing',
+    review:'review',ready:'completed',completed:'completed',cancelled:'cancelled'};
+  for(const [orderStatus,expected] of Object.entries(pairs)){
+    const {get}=app(1,{orderStatus});
+    const [status,body]=await get();
+    assert.equal(status,200);
+    assert.equal(body.events[0].order.status,expected,orderStatus);
+  }
 });
