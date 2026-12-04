@@ -138,9 +138,16 @@
     /افكار انتحار|اريد الانتحار|ايذاء نفسي|self harm|suicid/
   ];
 
+  // Conservative safety gate: recognize Arabic/English chest symptoms and breathing
+  // difficulty together regardless of order; severe single symptoms also trigger it.
+  const chestSymptom=/(?:الم|وجع|ضغط|ثقل|كتمه)(?: شديد| قوي| حاد)?(?: في| ب)? ?(?:ال)?صدر|صدري (?:يوجعني|يعورني|مضغوط)|chest (?:pain|pressure|tightness)|(?:pain|pressure|tightness) in (?:my |the )?chest/;
+  const breathingDifficulty=/ضيق (?:في )?(?:ال)?(?:نفس|تنفس)|صعوبه (?:شديده |قويه )?(?:في )?(?:ال)?تنفس|ما (?:اقدر|اقدر اني) اتنفس|shortness of breath|difficulty breathing|trouble breathing/;
+  const severe=/(?:^| )(?:شديد(?:ه)?|قوي(?:ه)?|حاد(?:ه)?|severe|intense)(?: |$)/;
   function containsRedFlag(text){
     const n=norm(text);
-    return redFlags.some(r=>r.test(n));
+    if(redFlags.some(r=>r.test(n)))return true;
+    const chest=chestSymptom.test(n),breathing=breathingDifficulty.test(n);
+    return chest&&breathing||(chest||breathing)&&severe.test(n);
   }
 
   function specialCase(text,age,pregnant){
@@ -224,7 +231,7 @@
 
   function resultHtml(rec){
     if(rec.urgent){
-      return `<div class="saleem-alert"><b>هذه الأعراض قد تحتاج تقييمًا عاجلًا.</b><br>لا أنصح بالاعتماد على اختيار تحاليل عبر التطبيق الآن. اطلب الرعاية الطبية العاجلة أو تواصل مع خدمات الطوارئ المناسبة لموقعك.</div>`;
+      return `<div class="saleem-alert" role="alert"><b>هذه الأعراض قد تحتاج تقييمًا عاجلًا.</b><br>لا أنصح بالاعتماد على اختيار تحاليل عبر التطبيق الآن. اطلب الرعاية الطبية العاجلة أو تواصل مع خدمات الطوارئ المناسبة لموقعك.</div>`;
     }
     if(rec.special==='pregnancy'){
       return `<div class="saleem-alert"><b>في الحمل نحتاج تقييمًا أكثر تخصيصًا.</b><br>نوع وتوقيت الفحوصات يعتمد على مرحلة الحمل والأعراض والتاريخ الطبي. الأفضل التواصل مع الطبيب/الطبيبة أو المختبر قبل اختيار باقة تلقائيًا.</div>`;
