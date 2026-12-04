@@ -240,4 +240,3 @@ Deno.serve(async (req: Request) => {
     return json({ error: "bridge_failed" }, 500);
   }
 });
-
