@@ -1,9 +1,17 @@
 name: Deploy Biocare corporate site to GitHub Pages
 
 on:
-  push:
-    branches: ["main"]
   workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Exact tested main commit SHA approved for release
+        required: true
+        type: string
+      publish:
+        description: Confirm this deploys the live Biocare site
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,17 +20,32 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      - name: Refuse unapproved release
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          APPROVED_SHA: ${{ vars.BIOCARE_APPROVED_PAGES_SHA }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ || "$RELEASE_SHA" != "$GITHUB_SHA" || "$RELEASE_SHA" != "$APPROVED_SHA" ]]; then
+            printf '%s\n' 'Release is on hold. The dispatched main commit must match the independently approved Biocare Pages SHA.' >&2
+            exit 1
+          fi
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Stage public site only
