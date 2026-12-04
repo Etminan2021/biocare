@@ -66,6 +66,46 @@ function first<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
 }
 
+function optionalId(value: unknown, max: number) {
+  if (typeof value !== "string" || value !== value.trim() || !value || value.length > max || /[\u0000-\u001f\u007f]/.test(value)) return null;
+  return value;
+}
+
+async function applyResultApproval(db: ReturnType<typeof createClient>, body: Record<string, unknown>) {
+  const bookingId = optionalId(body.bookingId ?? body.orderId, 128);
+  const reportId = optionalId(body.reportId, 128);
+  const eventId = body.eventId == null ? null : optionalId(body.eventId, 160);
+  const patientId = body.patientId == null ? null : optionalId(body.patientId, 36);
+  if (!bookingId || !reportId || body.status !== "final" || body.report != null ||
+      (body.eventId != null && (!eventId || !/^lis-outbox:OUT-[A-Za-z0-9_-]+$/.test(eventId))) ||
+      (body.patientId != null && (!patientId || !ORDER_CURSOR.test(patientId)))) {
+    return json({ error: "invalid_approval" }, 400);
+  }
+  if (body.channel != null && body.channel !== "APP") {
+    return json({ error: "unsupported_result_channel" }, 422);
+  }
+
+  // The canonical booking determines the recipient. No report URL, payment
+  // status, patient message, or other unverified data from this request is stored.
+  const { data, error } = await db.rpc("care_apply_lis_result_approval_v1", {
+    p_booking_id: bookingId,
+    p_report_id: reportId,
+    p_event_id: eventId,
+    p_patient_id: patientId,
+  });
+  if (error) throw error;
+  if (data?.outcome === "booking_not_found") return json({ error: data.outcome }, 404);
+  if (data?.outcome === "invalid_approval") return json({ error: data.outcome }, 400);
+  if (["patient_mismatch", "booking_cancelled", "event_id_conflict"].includes(data?.outcome)) {
+    return json({ error: data.outcome }, 409);
+  }
+  if (!["applied", "duplicate"].includes(data?.outcome) || typeof data.bookingId !== "string") {
+    throw Error("invalid approval persistence response");
+  }
+  return json({ ok: true, notificationProtocol: 1, duplicate: data.outcome === "duplicate",
+    bookingId: data.bookingId, status: data.status });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204 });
 
@@ -151,7 +191,11 @@ Deno.serve(async (req: Request) => {
 
     if (req.method === "POST") {
       const body = await req.json().catch(() => null);
-      const bookingId = String(body?.bookingId || body?.orderId || "").trim();
+      if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "invalid_request" }, 400);
+      if (body.event === "report.approved") return await applyResultApproval(db, body);
+      if (body.report != null || body.reportId != null) return json({ error: "secure_report_publication_not_supported" }, 422);
+
+      const bookingId = String(body.bookingId || body.orderId || "").trim();
       if (!bookingId) return json({ error: "booking_id_required" }, 400);
 
       let query = db.from("care_orders").select("id,patient_id,order_number,status").limit(1);
@@ -160,42 +204,30 @@ Deno.serve(async (req: Request) => {
       if (findError) throw findError;
       if (!found) return json({ error: "booking_not_found" }, 404);
 
-      const appStatus = toAppStatus(body?.status);
-      const { error: updateError } = await db
+      const appStatus = toAppStatus(body.status);
+      // A delayed non-approval event must not overwrite a completed or
+      // cancelled booking; the predicate also closes the concurrent race.
+      const { data: updated, error: updateError } = await db
         .from("care_orders")
         .update({ status: appStatus, updated_at: new Date().toISOString() })
-        .eq("id", found.id);
+        .eq("id", found.id)
+        .not("status", "in", "(ready,completed,cancelled)")
+        .neq("status", appStatus)
+        .select("status")
+        .maybeSingle();
       if (updateError) throw updateError;
+      if (!updated) return json({ ok: true, bookingId: found.order_number, skipped: true });
 
-      await db.from("care_order_events").insert({
+      const { error: eventError } = await db.from("care_order_events").insert({
         order_id: found.id,
         status: appStatus,
         actor_id: null,
       });
-
-      const report = body?.report ?? null;
-      if (report) {
-        const reportUrl = typeof report === "string"
-          ? report
-          : (report.url || report.secureUrl || report.reportUrl || report.shareUrl || null);
-        const { error: reportError } = await db.from("care_result_reports").upsert({
-          order_id: found.id,
-          report_url: reportUrl,
-          report_payload: typeof report === "object" ? report : { url: reportUrl },
-          status: "published",
-          published_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "order_id" });
-        if (reportError) throw reportError;
-      }
-
-      const notificationBody = report
-        ? `نتيجتك للطلب ${found.order_number} أصبحت جاهزة.`
-        : `تم تحديث حالة طلبك ${found.order_number}.`;
+      if (eventError) throw eventError;
       const { error: notificationError } = await db.from("care_notifications").insert({
         patient_id: found.patient_id,
-        title: report ? "نتيجتك جاهزة" : "تحديث حالة الطلب",
-        body: notificationBody,
+        title: "تحديث حالة الطلب",
+        body: `تم تحديث حالة طلبك ${found.order_number}.`,
       });
       if (notificationError) throw notificationError;
 
