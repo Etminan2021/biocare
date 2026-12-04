@@ -48,6 +48,7 @@ test('install caches only declared public app files, including exact versioned U
   assert.equal(t.skipped(),1);
   assert.ok(t.calls.some(req=>req.url===TEST_SCOPE+'saleem.js?v=3'));
   assert.ok(t.calls.some(req=>req.url===TEST_SCOPE+'biocare-intro.css?v=1'));
+  for (const path of ['styles.css','styles.css?v=10','styles.css?v=11']) assert.ok(t.calls.some(req=>req.url===TEST_SCOPE+path));
   assert.ok(t.calls.every(req=>req.credentials==='omit' && req.cache==='reload' && req.redirect==='error'));
   assert.ok(!t.calls.some(req=>/api|report|token|checkout|[?&]code=/.test(new URL(req.url).search+new URL(req.url).pathname)));
 });
@@ -119,4 +120,23 @@ test('notification opens only the public app shell', async () => {
   t.events.get('notificationclick')({notification:{close(){}},waitUntil:p=>{pending=p;}});
   await pending;
   assert.deepEqual(t.visits,[TEST_SCOPE+'app.html']);
+});
+
+test('both patient entry points request the versioned mobile-layer fix', () => {
+  for (const page of ['app.html','patient-app.html']) {
+    const html = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+    assert.match(html, /href="styles\.css\?v=11"/);
+  }
+});
+test('Saleem launcher stays under drawer and modal; the sheet uses dynamic viewport with fallback', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  function z(name) {
+    const rules = [...css.matchAll(new RegExp('(?:^|[\\n}])\\.' + name + '\\{([^{}]+)\\}', 'g'))];
+    const layers = rules.flatMap(r => [...r[1].matchAll(/z-index\s*:\s*(\d+)/g)].map(m=>Number(m[1])));
+    assert.equal(layers.length,1,name);
+    return layers[0];
+  }
+  const chat = z('instant-chat-btn');
+  assert.ok(chat < z('bottom-nav') && chat < z('drawer-backdrop') && chat < z('drawer') && chat < z('modal'));
+  assert.match(css, /\.sheet\{[^}]*max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;/);
 });

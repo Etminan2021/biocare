@@ -3,12 +3,12 @@
 // Public static patient-app files only. Never intercept account, payment,
 // medical report, or integration traffic, including auth return URL queries.
 const CACHE_PREFIX = 'biocare-patient-experience-';
-const CACHE = CACHE_PREFIX + 'v18-patient-modules';
+const CACHE = CACHE_PREFIX + 'v19-mobile-modal';
 const SCOPE = new URL(self.registration.scope);
 const PUBLIC = new Map(Object.entries({
   'app.html': ['', 'text/html'],
   'patient-app.html': ['', 'text/html'],
-  'styles.css': [' 10', 'text/css'],
+  'styles.css': [' 10 11', 'text/css'],
   'biocare-intro.css': ['1', 'text/css'],
   'catalog.js': ['9', 'javascript'],
   'catalog-medical-details.js': ['5', 'javascript'],
