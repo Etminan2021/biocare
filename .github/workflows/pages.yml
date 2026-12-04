@@ -25,10 +25,20 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Stage public site only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/biocare-site"
+          git archive HEAD -- . ':!.github' ':!supabase' ':!tests' ':!uat' ':!*.sql' \
+            | tar -xf - -C "$RUNNER_TEMP/biocare-site"
+          test -f "$RUNNER_TEMP/biocare-site/app.html"
+          test -f "$RUNNER_TEMP/biocare-site/patient-app.html"
+          test -f "$RUNNER_TEMP/biocare-site/CNAME"
       - name: Upload site
         uses: actions/upload-pages-artifact@v4
         with:
-          path: .
+          path: ${{ runner.temp }}/biocare-site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
