@@ -6,13 +6,43 @@ const statusNames={received:'تم استلام الطلب',confirmed:'تم تأ�
 const homeTypes=new Set(['home_lab','doctor','nursing','physio']);
 const statusLabel=o=>o.status==='processing'&&homeTypes.has(o.service_type)?'بدأت الزيارة / الخدمة':o.status==='completed'&&homeTypes.has(o.service_type)?'اكتملت الزيارة':(statusNames[o.status]||o.status);
 const resultReport=o=>Array.isArray(o?.care_result_reports)?(o.care_result_reports[0]||null):(o?.care_result_reports||null);
-const resultButton=o=>{const r=resultReport(o);if(!r?.report_url||!['ready','published'].includes(r.status))return '';try{const u=new URL(r.report_url,location.origin);if(u.protocol!=='https:')return '';return `<a class="primary bc-report-btn" href="${E(u.href)}" target="_blank" rel="noopener noreferrer">فتح التقرير الذكي</a>`}catch(_){return ''}};
+const legacyResultButton=o=>{const r=resultReport(o);if(!r?.report_url||!['ready','published'].includes(r.status))return '';try{const u=new URL(r.report_url,location.origin);if(u.protocol!=='https:')return '';return `<a class="primary bc-report-btn" href="${E(u.href)}" target="_blank" rel="noopener noreferrer">فتح التقرير الذكي</a>`}catch(_){return ''}};
 const getClient=async()=>{if(typeof initAuth!=='function')throw Error('تعذر تهيئة الحساب');await initAuth();if(!authUser)throw Error('يرجى تسجيل الدخول أولاً');return supabaseClient};
+// Legacy compatibility can be disabled only after the old link cohort is migrated.
+const resultButton=o=>{
+ const older=window.BIOCARE_PRIVATE_RESULTS_ONLY===true?'':legacyResultButton(o);
+ if(older)return older;
+ if(!['ready','completed'].includes(o.status)||!o.order_number)return '';
+ return '<button type="button" class="primary bc-report-btn bc-private-report" onclick="biocareOpenPrivateReport(this)">عرض التقرير المعتمد</button>';
+};
+const reportHtml=r=>'<div class="bio-care-shell" data-private-clinical-report><h2>التقرير المعتمد</h2><p>'+E(r.patientName)+' · '+E(r.branch)+'</p><p>صدور التقرير: '+E(r.issuedAt)+'</p><p>الاعتماد: '+E(r.reviewerSignedAt)+'</p><p>'+E(r.summary)+'</p>'+
+ (Array.isArray(r.markers)?r.markers.map(m=>'<div class="bio-care-notice"><strong>'+E(m.name)+'</strong><p>'+E(m.value)+' '+E(m.unit)+'</p><p>'+E(m.flag)+'</p><p>'+E(m.explanation)+'</p></div>').join(''):'')+'</div>';
+window.biocareOpenPrivateReport=async button=>{
+ const card=button?.closest('[data-order]'), booking=card?.dataset.order;
+ if(!booking||button.disabled)return;
+ const accessUser=()=>typeof authUser!=='undefined'?authUser?.id:null;
+ card.querySelector('.bc-report-feedback')?.remove();
+ const state=document.createElement('p');state.className='bc-report-feedback';state.setAttribute('role','status');state.textContent='جارٍ التحقق من التقرير...';
+ button.disabled=true;button.after(state);
+ try{
+   const db=await getClient();
+   const signedIn=accessUser();
+   const {data,error}=await db.functions.invoke('private-patient-report',{body:{bookingId:booking}});
+   // Never show a response after the modal or authenticated patient changes.
+   if(!card.isConnected||!signedIn||accessUser()!==signedIn)return;
+   if(error||data?.ok!==true||!data.report){state.textContent='التقرير غير متاح للعرض الآن.';return}
+   state.remove();
+   openModal(reportHtml(data.report));
+   const pane=document.querySelector('[data-private-clinical-report]');
+   if(pane)setTimeout(()=>{if(pane.isConnected)closeModal()},5*60*1000);
+ }catch(err){if(card.isConnected)state.textContent=err.message==='يرجى تسجيل الدخول أولاً'?err.message:'تعذر فتح التقرير. حاول مرة أخرى.'}
+ finally{button.disabled=false;if(!card.isConnected)state.remove()}
+};
 const statusCard=o=>`<div class="bio-care-notice" data-order="${E(o.order_number)}"><strong>${E(o.order_number)}</strong><p>${E(o.service_name||o.service_type)} — <span class="bc-order-status">${E(statusLabel(o))}</span></p><small class="bc-order-updated">آخر تحديث: ${E(new Date(o.updated_at).toLocaleString('ar-SA'))}</small>${resultButton(o)}</div>`;
 let bcOrdersRefreshTimer=null;
 async function refreshVisibleOrders(){
  const el=document.getElementById('bcCloudOrders');if(!el){clearInterval(bcOrdersRefreshTimer);bcOrdersRefreshTimer=null;return}
- try{const db=await getClient();const{data,error}=await db.from('care_orders').select('order_number,service_type,service_name,status,updated_at,care_result_reports(report_url,status,published_at)').order('created_at',{ascending:false}).limit(30);if(error)throw error;for(const o of data||[]){const card=[...el.querySelectorAll('[data-order]')].find(x=>x.dataset.order===o.order_number);if(!card)continue;const s=card.querySelector('.bc-order-status'),u=card.querySelector('.bc-order-updated');if(s)s.textContent=statusLabel(o);if(u)u.textContent='آخر تحديث: '+new Date(o.updated_at).toLocaleString('ar-SA');if(!card.querySelector('.bc-report-btn')){const report=resultButton(o);if(report)card.insertAdjacentHTML('beforeend',report)}if(['completed','cancelled','ready'].includes(o.status)){const b=card.querySelector('.bc-map-btn');if(b)b.remove()}}}catch(_){}}
+ try{const db=await getClient();const{data,error}=await db.from('care_orders').select('order_number,service_type,service_name,status,updated_at,care_result_reports(report_url,status,published_at)').order('created_at',{ascending:false}).limit(30);if(error)throw error;for(const o of data||[]){const card=[...el.querySelectorAll('[data-order]')].find(x=>x.dataset.order===o.order_number);if(!card)continue;const s=card.querySelector('.bc-order-status'),u=card.querySelector('.bc-order-updated');if(s)s.textContent=statusLabel(o);if(u)u.textContent='آخر تحديث: '+new Date(o.updated_at).toLocaleString('ar-SA');const existing=card.querySelector('.bc-report-btn');if(existing?.classList.contains('bc-private-report')&&!['ready','completed'].includes(o.status))existing.remove();if(!existing){const report=resultButton(o);if(report)card.insertAdjacentHTML('beforeend',report)}if(['completed','cancelled','ready'].includes(o.status)){const b=card.querySelector('.bc-map-btn');if(b)b.remove()}}}catch(_){}}
 
 window.BIOCARE_ORDER_PROVIDER={async getOrder(number){const db=await getClient();const {data,error}=await db.from('care_orders').select('order_number,service_type,service_name,status,updated_at,care_result_reports(report_url,status,published_at)').eq('order_number',number).maybeSingle();if(error)throw error;if(!data)return null;return {number:data.order_number,type:data.service_type,status:data.status,updated_at:data.updated_at,service_name:data.service_name,care_result_reports:data.care_result_reports,cloud:true}}};
 window.biocareLookup=async e=>{e.preventDefault();const el=document.getElementById('bcTrackingResult');const number=document.getElementById('bcOrder')?.value.trim();if(!el||!number)return;el.textContent='جارٍ الاستعلام...';try{const o=await window.BIOCARE_ORDER_PROVIDER.getOrder(number);el.innerHTML=o?statusCard({order_number:o.number,service_type:o.type,service_name:o.service_name,status:o.status,updated_at:o.updated_at,care_result_reports:o.care_result_reports}):'<div class="bio-care-notice">لا يوجد طلب مرتبط بحسابك بهذا الرقم.</div>'}catch(e){el.textContent=e.message==='يرجى تسجيل الدخول أولاً'?e.message:'تعذر الاستعلام. تأكد من تفعيل قاعدة البيانات ثم حاول مجددًا.'}};

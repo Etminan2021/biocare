@@ -81,9 +81,9 @@ test('both app entry points and the PWA precache specify the corrected resources
   const pages=process.env.BIOCARE_HTML_SOURCES ? JSON.parse(process.env.BIOCARE_HTML_SOURCES) : ['app.html','patient-app.html'].map(read);
   const sw=process.env.BIOCARE_SW_SOURCE ?? read('sw.js');
   for(const html of pages){
-    assert.match(html,/app\.js\?v=11/);
+    assert.match(html,/app\.js\?v=12/);
     assert.match(html,/catalog-details-ui\.js\?v=6/);
   }
-  assert.match(sw,/'app\.js': \['11'/);
+  assert.match(sw,/'app\.js': \['12'/);
   assert.match(sw,/'catalog-details-ui\.js': \['6'/);
 });
