@@ -75,7 +75,7 @@ function updateCartCount(){
   el.classList.toggle('hidden',selected.length===0);
 }
 function openModal(html){modalBody.innerHTML=html;modal.classList.remove('hidden')}
-function closeModal(){modal.classList.add('hidden')}
+function closeModal(){modal.querySelector('[data-private-clinical-report]')?.remove();modal.classList.add('hidden')}
 
 function iconSvg(kind){
  const common='viewBox="0 0 64 64" aria-hidden="true"';
@@ -370,7 +370,9 @@ async function initAuth(){
     const {data,error}=await supabaseClient.auth.getUser();
     if(!error) authUser=data.user||null;
     supabaseClient.auth.onAuthStateChange((_event,currentSession)=>{
-      authUser=currentSession?.user||null;
+      const nextUser=currentSession?.user||null;
+      if(authUser?.id!==nextUser?.id && modal.querySelector('[data-private-clinical-report]'))closeModal();
+      authUser=nextUser;
       if(view==='profile')render();
     });
     if(view==='profile')render();
