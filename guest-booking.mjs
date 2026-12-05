@@ -8,6 +8,12 @@ const total = document.getElementById("guest-total");
 const proceed = document.getElementById("guest-continue");
 let generation = 0;
 let ready = false;
+const branch = document.getElementById("guest-branch");
+const day = document.getElementById("guest-day");
+const period = document.getElementById("guest-period");
+const getVisit = () => ({branch:branch.value,day:day.value,period:period.value});
+const visitReady = () => ready && branch.validity.valid && day.validity.valid && period.validity.valid &&
+  branch.value && day.value && period.value;
 const current = () => Array.from(form.querySelectorAll('input[type="checkbox"]:checked'), el => el.value);
 for (const offer of offers) {
   const label = document.createElement("label");
@@ -20,11 +26,16 @@ for (const offer of offers) {
 }
 function resetQuote() {
   generation += 1;
-  review.disabled = !ready || current().length === 0;
+  review.disabled = !visitReady() || current().length === 0;
   quoteBox.hidden = true;
   proceed.disabled = true;
 }
-form.addEventListener("change", resetQuote);
+form.addEventListener("change", () => {
+  const friday = day.value && new Date(day.value + "T12:00:00Z").getUTCDay() === 5;
+  for (const option of period.options) option.disabled = !!friday && option.dataset.friday === "no";
+  if (period.selectedOptions[0]?.disabled) period.value = "";
+  resetQuote();
+});
 const route = "/api/guest-checkout";
 async function api(path, payload) {
   const response = await fetch(route + path, {
@@ -39,7 +50,18 @@ async function api(path, payload) {
 // Until a verified guest service exists this remains a dry, non-collecting preview.
 api("/readiness").then(result => {
   ready = result?.contract === "biocare-guest-v1" && result?.quoting === true;
-  if (ready) status.textContent = "اختر الخدمة لعرض المبلغ المحدث.";
+  const openBranches = result?.branches;
+  ready = ready && Array.isArray(openBranches) && openBranches.length > 0 &&
+    /^\d{4}-\d{2}-\d{2}$/.test(result?.minDate ?? "") && /^\d{4}-\d{2}-\d{2}$/.test(result?.maxDate ?? "");
+  if (ready) {
+    const accepted = openBranches.filter(x => typeof x?.key === "string" &&
+      /^[a-z0-9-]{2,50}$/.test(x.key) && typeof x.name === "string" && x.name.length < 120);
+    ready = accepted.length > 0;
+    accepted.forEach(x=>branch.append(new Option(x.name,x.key)));
+    day.min=result.minDate; day.max=result.maxDate;
+    branch.disabled=day.disabled=period.disabled=!ready;
+    if (ready) status.textContent = "اختر الخدمة والزيارة المفضلة لعرض المبلغ.";
+  }
   resetQuote();
 }).catch(() => {});
 form.addEventListener("submit", async event => {
@@ -53,7 +75,7 @@ form.addEventListener("submit", async event => {
   quoteBox.hidden = true;
   status.textContent = "جارٍ التحقق من السعر والتوفر…";
   try {
-    const quote = verifyQuote(keys, await api("/quote", {itemKeys: keys}));
+    const quote = verifyQuote(keys, await api("/quote", {itemKeys: keys, ...getVisit()}));
     if (requestGeneration !== generation) return;
     total.textContent = new Intl.NumberFormat("ar-SA", {style:"currency",currency:"SAR"}).format(quote.totalHalalas / 100);
     quoteBox.hidden = false;
@@ -61,6 +83,6 @@ form.addEventListener("submit", async event => {
   } catch {
     if (requestGeneration === generation) status.textContent = "ما قدرنا نتحقق من المبلغ. لم يبدأ أي دفع.";
   } finally {
-    if (requestGeneration === generation) review.disabled = !ready || current().length === 0;
+    if (requestGeneration === generation) review.disabled = !visitReady() || current().length === 0;
   }
 });
