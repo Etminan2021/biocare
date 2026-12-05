@@ -65,7 +65,7 @@ function setup({env=testEnv, badPrice=false, duplicate=false, paidDuringInit=fal
       }
       ++providerCalls;
       assert.equal(url.href,'https://secure.paytabs.sa/payment/request');
-      assert.equal(options.headers.Authorization, env===liveEnv?'synthetic-live':'fake-test-only');
+      assert.equal(options.headers.Authorization,env.PAYTABS_BIOCAREDX_LIVE_SERVER_KEY||'fake-test-only');
       payload=JSON.parse(options.body);
       return Response.json({redirect_url:'https://secure.paytabs.sa/payment/page/TEST-STUB',tran_ref:'TST0000000000000'});
     },
@@ -152,4 +152,19 @@ test('late checkout initialization cannot revert an approved payment',async()=>{
   assert.equal(res.status,409);
   assert.equal((await res.json()).code,'ALREADY_PAID');
   assert.equal(c.stats().stored.status,'paid');
+});
+
+
+test('live BioCare checkout refuses legacy key and assigns a dedicated callback',async()=>{
+  const origin='https://biocaredx.com', env={...liveEnv,PAYTABS_BIOCAREDX_LIVE_CHECKOUT:'true'};
+  const missing=setup({env});
+  assert.equal((await missing.request({origin})).status,500);
+  assert.equal(missing.stats().providerCalls,0);
+  assert.equal(missing.stats().vaultCalls,0);
+  const c=setup({env:{...env,PAYTABS_BIOCAREDX_LIVE_SERVER_KEY:'dedicated-fixture-not-real'}});
+  assert.equal((await c.request({origin})).status,200);
+  const {payload,vaultCalls}=c.stats();
+  assert.equal(vaultCalls,0);
+  assert.match(payload.cart_id,/^BCW-[A-F0-9]{24}$/);
+  assert.equal(payload.callback,prod+'/functions/v1/paytabs-callback?channel=biocare-web');
 });

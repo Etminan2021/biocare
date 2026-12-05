@@ -69,8 +69,14 @@ Deno.serve(async (req: Request) => {
   const supabase = createClient(config.database, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  let serverKey = config.serverKey;
-  if (!config.test) {
+  const channel = new URL(req.url).searchParams.get("channel");
+  const isBiocareWeb = !config.test && channel === "biocare-web";
+  if (channel !== null && !isBiocareWeb) {
+    return jsonResponse({message:"Invalid callback channel",code:"INVALID_CALLBACK_CHANNEL"},400);
+  }
+  // This key must stay available during checkout rollback for in-flight orders.
+  let serverKey = isBiocareWeb ? Deno.env.get("PAYTABS_BIOCAREDX_LIVE_SERVER_KEY")?.trim() : config.serverKey;
+  if (!config.test && !isBiocareWeb) {
     const { data: vaultKey, error: vaultError } = await supabase.rpc("care_get_paytabs_server_key");
     if (!vaultError && vaultKey) serverKey = String(vaultKey).trim().replace(/[\r\n]/g, "");
   }
@@ -108,6 +114,10 @@ Deno.serve(async (req: Request) => {
   const cartId = stringValue(callbackData.cart_id);
   if (!tranRef || !cartId) {
     return jsonResponse({ message: "Missing transaction reference", code: "MISSING_TRANSACTION_REFERENCE" }, 400);
+  }
+
+  if (isBiocareWeb !== /^BCW-[A-F0-9]{24}$/.test(cartId)) {
+    return jsonResponse({message:"Invalid callback channel",code:"INVALID_CALLBACK_CHANNEL"},400);
   }
 
   const { data: payment, error: paymentError } = await supabase
@@ -247,3 +257,4 @@ Deno.serve(async (req: Request) => {
 
   return jsonResponse({ ok: true, status: updatedPayment.status });
 });
+

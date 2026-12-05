@@ -70,7 +70,9 @@ Deno.serve(async (req: Request) => {
   if (!config || !serviceRoleKey) {
     return respond(req, { message: "Server configuration error", code: "CONFIG_ERROR" }, 500);
   }
-  let serverKey = config.serverKey;
+  const isBiocareWeb = !config.test && origin === "https://biocaredx.com";
+  // Keep the new storefront credential separate from the previous integration.
+  let serverKey = isBiocareWeb ? Deno.env.get("PAYTABS_BIOCAREDX_LIVE_SERVER_KEY")?.trim() : config.serverKey;
 
   const auth = req.headers.get("authorization") || "";
   const token = auth.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -80,7 +82,7 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  if (!config.test) {
+  if (!config.test && !isBiocareWeb) {
     const { data: vaultKey, error: vaultError } = await admin.rpc("care_get_paytabs_server_key");
     if (!vaultError && vaultKey) serverKey = String(vaultKey).trim().replace(/[\r\n]/g, "");
   }
@@ -231,7 +233,7 @@ Deno.serve(async (req: Request) => {
     return respond(req, { message: "Booking price changed; refresh the booking", code: "BOOKING_PRICE_CHANGED" }, 409);
   }
 
-  const cartId = `BIO-${crypto.randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase()}`;
+  const cartId = `${isBiocareWeb ? "BCW" : "BIO"}-${crypto.randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase()}`;
   const { data: payment, error: insertError } = await admin
     .from("care_payments")
     .insert({
@@ -264,7 +266,7 @@ Deno.serve(async (req: Request) => {
     cart_description: description,
     paypage_lang: "ar",
     return: config.returnUrl,
-    callback: config.callbackUrl,
+    callback: isBiocareWeb ? config.callbackUrl + "?channel=biocare-web" : config.callbackUrl,
   };
 
   if (paymentMode === "applepay") {
@@ -375,3 +377,4 @@ Deno.serve(async (req: Request) => {
     payment_mode: paymentMode,
   });
 });
+
