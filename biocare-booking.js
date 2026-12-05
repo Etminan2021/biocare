@@ -559,6 +559,23 @@
     });
   }
 
+  async function describeSafePayTabsStartError(error, orderNumber, readStatus = getPaymentStatus) {
+    let code = "";
+    try {
+      const reply = await error?.context?.clone?.().json();
+      code = String(reply?.code || "");
+    } catch { /* the response may be unreadable; resolve status separately */ }
+    if (code === "ALREADY_PAID") return "هذا الحجز مدفوع بالفعل. لا تُعد الدفع.";
+    if (code === "PAYMENT_IN_PROGRESS") {
+      let status;
+      try { status = (await readStatus(orderNumber))?.status; }
+      catch { /* never treat a lookup failure as permission to retry */ }
+      if (status === "paid") return "هذا الحجز مدفوع بالفعل. لا تُعد الدفع.";
+      return "توجد محاولة دفع سابقة لهذا الحجز. تحقق من حالة الدفع من «طلباتي» قبل المحاولة مرة أخرى.";
+    }
+    return "تعذر بدء الدفع. راجع حالة الحجز من «طلباتي» قبل إعادة المحاولة.";
+  }
+
   window.startBiocarePayment =
     async function (
       orderNumber,
@@ -725,7 +742,7 @@
         if (status) {
 
           status.textContent =
-            "تعذر بدء الدفع الآن. حاول مرة أخرى بعد قليل.";
+            await describeSafePayTabsStartError(error, orderNumber);
 
         }
 

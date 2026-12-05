@@ -2,6 +2,17 @@
 const CATALOG = window.BIOCARE_CATALOG || {tests:[],packages:[],testCategories:[],packageCategories:[]};
 const TESTS = CATALOG.tests || [];
 const PACKAGES = CATALOG.packages || [];
+
+// Commerce display only: retain the legacy row, code, price and existing carts.
+// Fail open if the approved reference or any identifying duplicate metadata changes.
+function isSuppressedDuplicateTest(test) {
+ return test?.code === 'تعداد الدم الكامل (CBC)' &&
+   test.name === 'تعداد الدم الكامل (CBC)' &&
+   test.official === false &&
+   test.priceSource === 'أسعار تحاليل والباقات (1).xlsx' &&
+   test.price === 55 &&
+   TESTS.some(item => item.code === 'CBC' && item.official === true && item.price === 49);
+}
 const BRANCHES = [
   'جازان – طريق الأمير سلطان (المطار)',
   'أبو عريش',
@@ -22,18 +33,19 @@ const HOME_CATEGORIES = [
 ];
 
 let view='home';
-let selected=JSON.parse(localStorage.getItem('biocare_cart')||'[]');
+function restoreBiocareCart(){
+  try {
+    const cart=JSON.parse(localStorage.getItem('biocare_cart')||'[]');
+    return Array.isArray(cart)?cart.filter(x=>x&&typeof x==='object'&&typeof x.name==='string'):[];
+  } catch { return []; }
+}
+let selected=restoreBiocareCart();
 
 // إزالة بيانات الاختبار المحلية القديمة مرة واحدة عند الانتقال للنسخة الإنتاجية الآمنة.
 if(localStorage.getItem('biocare_prod_cleanup_v7')!=='1'){
   ['biocare_session','biocare_family','biocare_bookings','biocare_consults','biocare_refills'].forEach(k=>localStorage.removeItem(k));
   localStorage.setItem('biocare_prod_cleanup_v7','1');
 }
-let session=null;
-let family=[];
-let bookings=[];
-let consults=[];
-let refills=[];
 
 const app=document.getElementById('app');
 const modal=document.getElementById('modal');
@@ -49,11 +61,6 @@ window.openInstantChat=()=>openWhatsApp('السلام عليكم، أرغب في
 
 
 function save(){
-  localStorage.setItem('biocare_session',JSON.stringify(session));
-  localStorage.setItem('biocare_family',JSON.stringify(family));
-  localStorage.setItem('biocare_bookings',JSON.stringify(bookings));
-  localStorage.setItem('biocare_consults',JSON.stringify(consults));
-  localStorage.setItem('biocare_refills',JSON.stringify(refills));
   localStorage.setItem('biocare_cart',JSON.stringify(selected));
   updateCartCount();
 }
@@ -64,7 +71,7 @@ function updateCartCount(){
   el.classList.toggle('hidden',selected.length===0);
 }
 function openModal(html){modalBody.innerHTML=html;modal.classList.remove('hidden')}
-function closeModal(){modal.classList.add('hidden')}
+function closeModal(){window.biocareSendWhatsAppDraft=undefined;modal.querySelectorAll('[data-private-clinical-report],[data-private-patient]').forEach(el=>el.remove());modal.classList.add('hidden')}
 
 function iconSvg(kind){
  const common='viewBox="0 0 64 64" aria-hidden="true"';
@@ -208,7 +215,7 @@ function renderTestsList(){
  const box=document.getElementById('testsList'); if(!box) return;
  const q=(document.getElementById('testSearch')?.value||'').trim().toLowerCase();
  const cat=document.getElementById('testCategory')?.value||'';
- const filtered=TESTS.filter(t=>(!cat||t.category===cat)&&(!q||(`${t.name} ${t.en} ${t.code}`).toLowerCase().includes(q)));
+ const filtered=TESTS.filter(t=>!isSuppressedDuplicateTest(t)&&(!cat||t.category===cat)&&(!q||(`${t.name} ${t.en} ${t.code}`).toLowerCase().includes(q)));
  const max=q||cat?300:100;
  box.innerHTML=filtered.slice(0,max).map(testCard).join('') || `<div class="empty">لا توجد نتائج مطابقة.</div>`;
  if(filtered.length>max) box.insertAdjacentHTML('beforeend',`<div class="card more-card">تم عرض أول ${max} نتيجة من ${filtered.length}. استخدم البحث لتضييق النتائج.</div>`);
@@ -313,6 +320,7 @@ function render(){
 window.go=v=>{view=v;render();window.scrollTo({top:0,behavior:'smooth'})}
 window.addTestByCode=encoded=>{
  const code=decodeURIComponent(encoded); const t=TESTS.find(x=>x.code===code); if(!t)return;
+ if(isSuppressedDuplicateTest(t)){toast('هذا الخيار لا يُضاف من جديد. ابحث عن صورة الدم الكاملة (CBC) بالسعر المعتمد.');return;}
  selected.push({type:'test',id:t.code,name:t.name,price:t.price});save();toast('تمت إضافة التحليل إلى السلة');
 }
 window.addPackageById=id=>{
@@ -336,6 +344,18 @@ const SUPABASE_URL='https://jlibhpavbqfeegsehekm.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_XVOmCPOiqdUlG-pOPhrQ0g_rIV0R6tK';
 let supabaseClient=null;
 let authUser=null;
+let authPatientEpoch=0;
+function setPatientAuthUser(next){
+  if(authUser?.id!==next?.id){
+    authPatientEpoch++;
+    window.clearBiocareProfile?.();
+    window.biocareSendWhatsAppDraft=undefined;
+    if(modal.querySelector('[data-private-clinical-report],[data-private-patient]'))closeModal();
+  }
+  authUser=next||null;
+}
+function patientIdentity(){return authUser?.id?{id:authUser.id,epoch:authPatientEpoch}:null}
+function stillPatient(owner){return !!owner&&authUser?.id===owner.id&&authPatientEpoch===owner.epoch}
 let authInitPromise=null;
 function authMessage(message,isError=false){
   const el=document.getElementById('authMessage');
@@ -356,9 +376,9 @@ async function initAuth(){
     const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2');
     supabaseClient=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     const {data,error}=await supabaseClient.auth.getUser();
-    if(!error) authUser=data.user||null;
+    if(!error)setPatientAuthUser(data.user);
     supabaseClient.auth.onAuthStateChange((_event,currentSession)=>{
-      authUser=currentSession?.user||null;
+      setPatientAuthUser(currentSession?.user);
       if(view==='profile')render();
     });
     if(view==='profile')render();
@@ -404,7 +424,7 @@ window.requestBiocareOtp=async(channel)=>{
 
 window.verifyBiocareOtp=async(channel,destination)=>{
   const token=document.getElementById('authOtpCode')?.value.trim();if(!token)return authMessage('أدخل رمز التحقق.',true);
-  try{const client=await initAuth();const payload=channel==='email'?{email:destination,token,type:'email'}:{phone:destination,token,type:'sms'};const {data,error}=await client.auth.verifyOtp(payload);if(error)throw error;authUser=data.user;closeModal();go('profile');toast('تم تسجيل الدخول بنجاح')}catch(error){authMessage(authErrorMessage(error),true)}
+  try{const client=await initAuth();const payload=channel==='email'?{email:destination,token,type:'email'}:{phone:destination,token,type:'sms'};const {data,error}=await client.auth.verifyOtp(payload);if(error)throw error;setPatientAuthUser(data.user);closeModal();go('profile');toast('تم تسجيل الدخول بنجاح')}catch(error){authMessage(authErrorMessage(error),true)}
 };
 
 window.continueAsGuest=()=>{sessionStorage.setItem('biocare_guest','1');closeModal();go('home');toast('يمكنك التصفح كزائر، ويلزم تسجيل الدخول عند الحجز أو عرض النتائج')};
@@ -424,7 +444,7 @@ window.submitLogin=async(event)=>{
     const client=await initAuth();
     const {data,error}=await client.auth.signInWithPassword({email,password});
     if(error)throw error;
-    authUser=data.user;
+    setPatientAuthUser(data.user);
     closeModal();go('profile');toast('تم تسجيل الدخول بنجاح');
   }catch(error){authMessage(authErrorMessage(error),true)}
 };
@@ -438,7 +458,7 @@ window.registerAccount=async()=>{
     const client=await initAuth();
     const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:'https://etminan2021.github.io/biocare/'}});
     if(error)throw error;
-    if(data.session){authUser=data.user;closeModal();go('profile');toast('تم إنشاء الحساب بنجاح')}
+    if(data.session){setPatientAuthUser(data.user);closeModal();go('profile');toast('تم إنشاء الحساب بنجاح')}
     else authMessage('تم إرسال رسالة تأكيد إن كان البريد مؤهلًا للتسجيل. افتح بريدك واضغط رابط التأكيد، ثم سجّل الدخول.');
   }catch(error){authMessage(authErrorMessage(error),true)}
 };
@@ -465,7 +485,7 @@ window.showAbout=()=>openModal(`<h2>حول التطبيق</h2><p class="muted">B
 window.showTestimonials=()=>openModal(`<h2>شهادات العملاء</h2><div class="card"><p class="muted">سيتم عرض تقييمات العملاء المعتمدة هنا.</p></div>`)
 window.showJobs=()=>openModal(`<h2>وظائف</h2><p class="muted">سيتم عرض الوظائف المتاحة هنا عند ربط لوحة الإدارة.</p>`)
 window.showBlogs=()=>openModal(`<h2>المدونات</h2><div class="card"><p class="muted">سيتم نشر المحتوى التوعوي المعتمد هنا.</p></div>`)
-window.logout=async()=>{try{const client=await initAuth();const {error}=await client.auth.signOut();if(error)throw error;authUser=null;closeDrawer();go('home');toast('تم تسجيل الخروج')}catch(error){toast('تعذر تسجيل الخروج. حاول مجددًا.')}}
+window.logout=async()=>{try{const client=await initAuth();const {error}=await client.auth.signOut();if(error)throw error;setPatientAuthUser(null);closeDrawer();go('home');toast('تم تسجيل الخروج')}catch(error){toast('تعذر تسجيل الخروج. حاول مجددًا.')}}
 window.setLanguage=()=>openModal(`<h2>اللغة</h2><div class="card"><strong>العربية</strong><p class="muted">اللغة الافتراضية الحالية.</p></div><div class="card"><strong>English</strong><p class="muted">قيد التجهيز.</p></div>`)
 window.appPreferences=()=>openModal(`<h2>تفضيل التطبيق</h2><p class="muted">إعدادات الإشعارات والمظهر وحجم الخط ستظهر هنا.</p>`)
 
@@ -473,7 +493,7 @@ const menuGroups=[
 ['الاستشارات',[
 ['consult','الاستشارات الطبية','showConsultations()'],['chat','محادثاتي','openChat()'],['calendar','مواعيد الاستشارات','showConsultations()'],['file','الوصفات الطبية','showPrescriptions()'],['refresh','إعادة صرف وصفة','showRefills()']]],
 ['الخدمات',[
-['box','الباقات',"closeDrawer();go('packages')"],['gift','العروض','showOffers()'],['folder','أقسام التحاليل',"closeDrawer();go('tests')"],['calendar','الحجز',"closeDrawer();go('booking')"],['file','النتائج',"closeDrawer();go('results')"],['user','حسابي',"closeDrawer();go('profile')"],['bell','الإشعارات','showNotifications()'],['settings','تفضيل التطبيق','appPreferences()'],['lang','اللغة','setLanguage()']]],
+['box','الباقات',"closeDrawer();go('packages')"],['gift','العروض','showOffers()'],['folder','أقسام التحاليل',"closeDrawer();go('tests')"],['calendar','الحجز',"closeDrawer();go('booking')"],['calendar','مواعيدي','closeDrawer();showAppointments()'],['file','النتائج',"closeDrawer();go('results')"],['user','حسابي',"closeDrawer();go('profile')"],['bell','الإشعارات','showNotifications()'],['settings','تفضيل التطبيق','appPreferences()'],['lang','اللغة','setLanguage()']]],
 ['المساعدة والخصوصية',[
 ['shield','المساعدة والخصوصية','showSupport()'],['info','حول التطبيق','showAbout()'],['like','شهادات العملاء','showTestimonials()'],['briefcase','وظائف','showJobs()'],['folder','المدونات','showBlogs()']]],
 ['', [['logout','تسجيل خروج','logout()','danger']]]
@@ -491,7 +511,7 @@ document.getElementById('drawerClose').onclick=closeDrawer;
 document.getElementById('drawerBackdrop').onclick=closeDrawer;
 document.getElementById('modalClose').onclick=closeModal;
 modal.onclick=e=>{if(e.target===modal)closeModal()}
-document.getElementById('notifyBtn').onclick=showNotifications;
+document.getElementById('notifyBtn').onclick=()=>window.showNotifications();
 document.getElementById('cartBtn').onclick=()=>go('booking');
 document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>go(b.dataset.view));
 

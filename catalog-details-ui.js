@@ -44,7 +44,7 @@
       </div>
       ${t.note?`<div class="notice compact">${e(t.note)}</div>`:''}
       <div class="bc-med-disclaimer">المعلومات للتثقيف الصحي ولا تغني عن تقييم الطبيب. لا توقف أي دواء قبل الفحص إلا بتوجيه الطبيب.</div>
-      <div class="detail-actions"><button class="primary" onclick="addTestByCode('${encodeURIComponent(t.code)}');closeModal()">أضف للحجز</button><button class="ghost" onclick="closeModal()">إغلاق</button></div>
+      <div class="detail-actions">${isSuppressedDuplicateTest(t)?'<p class="micro-note">هذا الخيار لا يُضاف من جديد. لا تتغير الاختيارات المحفوظة.</p>':`<button class="primary" onclick="addTestByCode('${encodeURIComponent(t.code)}');closeModal()">أضف للحجز</button>`}<button class="ghost" onclick="closeModal()">إغلاق</button></div>
     </div>`);
   };
 
