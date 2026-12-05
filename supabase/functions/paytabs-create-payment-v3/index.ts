@@ -5,14 +5,6 @@ import { readPaytabsEnvironment } from "../_shared/paytabs-env.ts";
 
 type JsonRecord = Record<string, unknown>;
 
-function biocareThemeId(isBiocareWeb: boolean, profileId: unknown, rawValue: string | undefined): number | undefined {
-  if (!isBiocareWeb || String(profileId) !== "115900") return undefined;
-  const value = rawValue?.trim() ?? "";
-  if (!/^[1-9]\d{0,9}$/.test(value)) return undefined;
-  const id = Number(value);
-  return id <= 2147483647 ? id : undefined;
-}
-
 const ACTIVE_PAYMENT_STATUSES = ["initiated", "pending", "paid"];
 
 let catalogCache: { expires: number; url: string; data: JsonRecord } | null = null;
@@ -278,8 +270,8 @@ Deno.serve(async (req: Request) => {
     callback: isBiocareWeb ? config.callbackUrl + "?channel=biocare-web" : config.callbackUrl,
   };
 
-  const themeId = biocareThemeId(isBiocareWeb, config.profileId, Deno.env.get("PAYTABS_BIOCAREDX_THEME_CONFIG_ID"));
-  if (themeId !== undefined) paytabsPayload.config_id = themeId;
+  // Keep the merchant default for every other origin/profile and test checkout.
+  if (isBiocareWeb && String(config.profileId) === "115900") paytabsPayload.config_id = 3984;
 
   if (paymentMode === "applepay") {
     paytabsPayload.payment_methods = ["applepay"];
