@@ -265,7 +265,7 @@ Deno.serve(async (req: Request) => {
     cart_amount: total,
     cart_description: description,
     paypage_lang: "ar",
-    return: config.returnUrl,
+    return: !config.test && !isBiocareWeb ? "https://etminan2021.github.io/biocare/?payment=return" : config.returnUrl,
     callback: isBiocareWeb ? config.callbackUrl + "?channel=biocare-web" : config.callbackUrl,
   };
 
