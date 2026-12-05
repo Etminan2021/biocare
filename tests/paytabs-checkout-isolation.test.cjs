@@ -94,8 +94,17 @@ test('test settings cannot use live project, origins, merchant fallback, URLs or
   assert.equal(readConfig(liveEnv).callbackUrl,prod+'/functions/v1/paytabs-callback');
 });
 
-test('canonical and old production domains preflight; staging rejects production origin',async()=>{
-  const live=setup({env:liveEnv});
+test('canonical domain requires an explicit launch switch; legacy and isolated test behavior stay intact',async()=>{
+  const stagedLive=setup({env:liveEnv});
+  for(const method of ['OPTIONS','POST']){
+    const blocked=await stagedLive.request({method,origin:'https://biocaredx.com'});
+    assert.equal(blocked.status,403);
+    assert.equal(blocked.headers.get('access-control-allow-origin'),null);
+  }
+  assert.equal(stagedLive.stats().providerCalls,0);
+  assert.equal(stagedLive.stats().vaultCalls,0);
+  assert.equal((await stagedLive.request({method:'OPTIONS',origin:'https://etminan2021.github.io'})).status,204);
+  const live=setup({env:{...liveEnv,PAYTABS_BIOCAREDX_LIVE_CHECKOUT:'true'}});
   for(const origin of ['https://biocaredx.com','https://etminan2021.github.io']){
     const res=await live.request({method:'OPTIONS',origin});
     assert.equal(res.status,204); assert.equal(res.headers.get('access-control-allow-origin'),origin);

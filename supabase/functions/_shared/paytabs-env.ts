@@ -1,6 +1,8 @@
 // Keep live and test merchant credentials, origins and callbacks separate.
 const BIOCARE_PRODUCTION_DB = "https://jlibhpavbqfeegsehekm.supabase.co";
-const BIOCARE_PAYMENT_ORIGINS = ["https://biocaredx.com", "https://etminan2021.github.io"];
+const BIOCARE_CANONICAL_PAYMENT_ORIGIN = "https://biocaredx.com";
+const BIOCARE_LEGACY_PAYMENT_ORIGIN = "https://etminan2021.github.io";
+const BIOCARE_PAYMENT_ORIGINS = [BIOCARE_CANONICAL_PAYMENT_ORIGIN, BIOCARE_LEGACY_PAYMENT_ORIGIN];
 const PAYTABS_HOSTS = ["secure.paytabs.sa", "secure.paytabs.com"];
 const PAYMENT_CATALOG = "https://raw.githubusercontent.com/Etminan2021/biocare/main/catalog.js";
 type ReadPaymentEnv = (name: string) => string | undefined;
@@ -41,7 +43,8 @@ export function readPaytabsEnvironment(get: ReadPaymentEnv) {
   returnTo.searchParams.set("payment", "return");
   return {
     test, profileId, serverKey, database: database.origin,
-    allowedOrigins: test ? [returnTo.origin] : BIOCARE_PAYMENT_ORIGINS,
+    allowedOrigins: test ? [returnTo.origin] :
+      get("PAYTABS_BIOCAREDX_LIVE_CHECKOUT") === "true" ? BIOCARE_PAYMENT_ORIGINS : [BIOCARE_LEGACY_PAYMENT_ORIGIN],
     createEndpoint: new URL("/payment/request", provider.origin),
     queryEndpoint: new URL("/payment/query", provider.origin),
     callbackUrl: new URL("/functions/v1/paytabs-callback", database.origin).href,
