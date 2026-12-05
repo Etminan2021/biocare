@@ -51,19 +51,22 @@ Deno.serve(async (req:Request) => {
       method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
       headers:{"content-type":"application/json","authorization":apiKey},body:JSON.stringify(payload)
     });
-    const row=async()=>await db.from(table).select("id,request_id,owner_hash,item_keys,total_halalas,state,tran_ref,branch,appointment_date")
+    const row=async()=>await db.from(table).select("id,request_id,owner_hash,item_keys,total_halalas,state,tran_ref,branch,appointment_date,requested_period")
       .eq("request_id",b.requestId).eq("owner_hash",ownerHash).maybeSingle();
     if(b.action==="reserve"){
-      if(Object.keys(b).sort().join(",")!=="action,itemKeys,requestId") return send({code:"INVALID_REQUEST"},400);
+      if(Object.keys(b).sort().join(",")!=="action,branch,day,itemKeys,period,requestId" || b.branch!=="jazan-airport" ||
+        typeof b.day!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.day) || typeof b.period!=="string") return send({code:"INVALID_REQUEST"},400);
       if(!Array.isArray(b.itemKeys)||b.itemKeys.length<1||b.itemKeys.length>15||
          new Set(b.itemKeys).size!==b.itemKeys.length||b.itemKeys.some((k:unknown)=>typeof k!=="string"||!Object.hasOwn(catalogAllow,k)))
         return send({code:"INVALID_SELECTION"},400);
       const keys=b.itemKeys.slice().sort();
       const existing=await row(); if(existing.error) throw new Error("db");
       if(existing.data){
-        if(JSON.stringify(existing.data.item_keys)!==JSON.stringify(keys)) return send({code:"REQUEST_CONFLICT"},409);
+        if(JSON.stringify(existing.data.item_keys)!==JSON.stringify(keys)||existing.data.appointment_date!==b.day||existing.data.requested_period!==b.period) return send({code:"REQUEST_CONFLICT"},409);
         return send({state:existing.data.state,totalHalalas:existing.data.total_halalas,currency:"SAR"});
       }
+      const visit=await db.rpc("biocare_guest_qa_visit",{p_branch:b.branch,p_date:b.day,p_period:b.period});
+      if(visit.error||visit.data?.ok!==true)return send({code:visit.data?.code??"INVALID_VISIT"},400);
       const catalog=await loadCatalog();
       const prices=keys.map((k:keyof typeof catalogAllow)=>{
         const x=catalogAllow[k];
@@ -72,11 +75,11 @@ Deno.serve(async (req:Request) => {
       });
       const total=prices.reduce((n:number,v:number)=>n+v,0);
       if(prices.some((x:number)=>x<=0)||total>2000000) return send({code:"UNAVAILABLE"},409);
-      const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Riyadh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(Date.now()+86400000));
+      const day=visit.data.requestedDate;
       const made=await db.from(table).insert({request_id:b.requestId,owner_hash:ownerHash,item_keys:keys,total_halalas:total,
-        branch:"jazan-airport-qa",appointment_date:day}).select("state,appointment_date").single();
+        branch:"jazan-airport-qa",appointment_date:day,requested_period:visit.data.preferredPeriod}).select("state,appointment_date").single();
       if(made.error){if(made.error.code==="23505")return send({code:"REQUEST_CONFLICT"},409);throw new Error("db");}
-      return send({state:made.data.state,appointmentDate:made.data.appointment_date,totalHalalas:total,currency:"SAR"},201);
+      return send({state:made.data.state,visitState:"requested",appointmentDate:made.data.appointment_date,preferredPeriod:visit.data.preferredPeriod,totalHalalas:total,currency:"SAR"},201);
     }
     if(!["checkout","status"].includes(b.action)||Object.keys(b).sort().join(",")!=="action,requestId")
       return send({code:"INVALID_REQUEST"},400);
