@@ -1,0 +1,17 @@
+<!doctype html><html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حجز كضيف | مختبرات بيوكير الطبية</title><link rel="stylesheet" href="/corporate.css?v=2"></head>
+<body><header><div class="wrap nav"><a class="brand" href="/"><img src="/logo-full.png" alt="مختبرات بيوكير الطبية"></a></div></header>
+<main class="wrap"><section aria-labelledby="guest-title"><h1 id="guest-title">حجز كضيف</h1>
+<p>اختر من الباقات أو التحاليل المختارة. لا يلزم إنشاء حساب لحجز الموعد.</p>
+<p id="guest-status" role="status">هذه معاينة. لا يمكنك إرسال حجز أو دفعة من هنا حاليًا.</p>
+<form id="guest-form"><fieldset><legend>الباقات المختارة</legend><div class="grid" data-offers="package"></div></fieldset>
+<fieldset><legend>التحاليل الفردية المختارة</legend><div class="grid" data-offers="test"></div></fieldset>
+<fieldset id="guest-visit"><legend>الفرع والزيارة المفضلة</legend>
+<label for="guest-branch">الفرع</label> <select id="guest-branch" required disabled><option value="">اختر الفرع</option></select>
+<label for="guest-day">تاريخ الزيارة</label> <input id="guest-day" type="date" required disabled>
+<label for="guest-period">الفترة المفضلة</label> <select id="guest-period" required disabled><option value="">اختر الفترة</option><option value="08:00-12:00" data-friday="no">٨ ص إلى ١٢ ظ</option><option value="12:00-16:00" data-friday="no">١٢ ظ إلى ٤ م</option><option value="16:00-20:00">٤ م إلى ٨ م</option><option value="20:00-23:00">٨ م إلى ١١ م</option></select>
+<p>اختيار الفترة طلب زيارة، وليس تأكيد موعد.</p></fieldset>
+<button class="btn primary" id="guest-review" disabled>عرض المبلغ والمتابعة</button></form>
+<div id="guest-quote" hidden><p id="guest-total"></p><button class="btn primary" id="guest-continue" type="button" disabled>متابعة الحجز والدفع الآمن</button></div>
+</section></main><script type="module" src="/guest-booking.mjs"></script></body></html>
