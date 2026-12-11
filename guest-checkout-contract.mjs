@@ -110,8 +110,8 @@ export function verifyQuote(expectedKeys, quote, now = Date.now()) {
 }
 export function securePaymentUrl(raw) {
   const u = new URL(raw);
-  if (u.origin !== "https://secure.paytabs.sa" || u.username || u.password ||
-      !/^\/payment\/page\/[A-Za-z0-9]+\/?$/.test(u.pathname) || u.search || u.hash) {
+  if (!["https://secure.paytabs.sa","https://secure.paytabs.com"].includes(u.origin) || u.username || u.password ||
+      !/^\/payment\/page\/[A-Za-z0-9]+(?:\/[A-Za-z0-9]+)?\/?$/.test(u.pathname) || u.hash) {
     throw new Error("INVALID_PAYMENT_LINK");
   }
   return u.href;

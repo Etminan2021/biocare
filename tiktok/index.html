@@ -4,34 +4,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#155b3f">
-  <meta name="robots" content="noindex,follow">
-  <meta http-equiv="refresh" content="2;url=../patient-app.html?source=tiktok">
-  <link rel="canonical" href="https://biocaredx.com/patient-app.html">
+  <meta name="description" content="متجر بيوكير لزوار تيك توك — اختر التحاليل والباقات وأكمل الحجز والدفع بأمان.">
+  <link rel="canonical" href="https://biocaredx.com/tiktok/">
   <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
-  <title>جارٍ فتح تطبيق بيوكير</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f6f8f6;color:#10142c;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;text-align:center}.card{width:min(100%,420px);padding:34px 24px;background:#fff;border:1px solid #e5e9e6;border-radius:24px;box-shadow:0 16px 44px rgba(16,20,44,.1)}img{display:block;width:190px;max-width:80%;margin:0 auto 24px}h1{font-size:22px;margin:0 0 10px}p{color:#697169;line-height:1.7;margin:0 0 22px}.spinner{width:34px;height:34px;margin:0 auto 22px;border:4px solid #eaf5ef;border-top-color:#155b3f;border-radius:50%;animation:spin .8s linear infinite}a{display:block;padding:14px 18px;border-radius:14px;background:#155b3f;color:#fff;text-decoration:none;font-weight:800}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
-  </style>
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="store.css?v=1">
+  <title>متجر بيوكير | TikTok</title>
 </head>
 <body>
-  <main class="card">
-    <img src="../logo-full.png" alt="مختبرات بيوكير الطبية">
-    <div class="spinner" aria-hidden="true"></div>
-    <h1>جارٍ فتح تطبيق بيوكير</h1>
-    <p>سيتم نقلك إلى التطبيق لاختيار التحاليل والباقات والحجز والدفع.</p>
-    <a id="continueLink" href="../patient-app.html?source=tiktok">فتح التطبيق الآن</a>
+  <header class="store-header">
+    <a class="brand" href="../" aria-label="مختبرات بيوكير الطبية"><img src="../logo-full.png" alt="مختبرات بيوكير الطبية"></a>
+    <button class="cart-shortcut" type="button" id="headerCart" aria-label="فتح السلة"><span aria-hidden="true">🛒</span><b id="headerCartCount">0</b></button>
+  </header>
+  <main>
+    <section class="hero"><div class="hero-copy">
+      <span class="source-badge"><i aria-hidden="true">♪</i> لزوار TikTok</span>
+      <h1>تحاليلك أقرب،<br><em>وراحة بالك أهم.</em></h1>
+      <p>اختر التحاليل أو الباقات، ثم أكمل الحجز والدفع عبر بوابة بيوكير الآمنة.</p>
+      <div class="trust-row"><span>✓ أسعار واضحة</span><span>✓ دفع آمن</span><span>✓ حجز مباشر</span></div>
+    </div></section>
+    <section class="catalog-shell" aria-labelledby="catalogTitle">
+      <div class="catalog-heading"><div><span>كتالوج بيوكير</span><h2 id="catalogTitle">ماذا تحتاج اليوم؟</h2></div><small id="resultCount">جارٍ تحميل الكتالوج…</small></div>
+      <div class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input id="storeSearch" type="search" autocomplete="off" placeholder="ابحث باسم التحليل أو الباقة"></div>
+      <div class="tabs" role="tablist" aria-label="نوع المنتجات"><button class="tab is-active" type="button" data-kind="packages" role="tab" aria-selected="true">الباقات</button><button class="tab" type="button" data-kind="tests" role="tab" aria-selected="false">التحاليل</button></div>
+      <div class="quick-filters" id="quickFilters" aria-label="التصنيفات"></div>
+      <div class="product-grid" id="productGrid" aria-live="polite"></div>
+      <button class="load-more" type="button" id="loadMore" hidden>عرض المزيد</button>
+    </section>
   </main>
-  <script>
-    (function(){
-      const incoming=new URLSearchParams(location.search);
-      const attribution={source:'tiktok',medium:incoming.get('utm_medium')||'social',campaign:incoming.get('utm_campaign')||'tiktok_profile',content:incoming.get('utm_content')||'',landing:location.pathname,first_seen:new Date().toISOString()};
-      try{const existing=JSON.parse(localStorage.getItem('biocare_attribution')||'null');localStorage.setItem('biocare_attribution',JSON.stringify(existing&&existing.source?existing:attribution));localStorage.setItem('biocare_last_attribution',JSON.stringify({...attribution,last_seen:new Date().toISOString()}))}catch(_){localStorage.setItem('biocare_attribution',JSON.stringify(attribution))}
-      const target=new URL('../patient-app.html',location.href);
-      incoming.forEach((value,key)=>target.searchParams.set(key,value));
-      target.searchParams.set('source','tiktok');
-      document.getElementById('continueLink').href=target.href;
-      location.replace(target.href);
-    })();
-  </script>
+  <div class="cart-panel" id="cartPanel" hidden>
+    <button class="cart-panel-backdrop" type="button" id="closeCartBackdrop" aria-label="إغلاق السلة"></button>
+    <section class="cart-sheet" role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head"><div><span>طلبك</span><h2 id="cartTitle">سلة بيوكير</h2></div><button type="button" id="closeCart" aria-label="إغلاق">×</button></div>
+      <div id="cartItems" class="cart-items"></div>
+      <div class="cart-summary"><span>الإجمالي المعروف</span><strong id="cartTotal">0 ر.س</strong></div>
+      <p class="cart-note">قد تتطلب بعض التحاليل تأكيد السعر. تضاف ضريبة القيمة المضافة للمقيمين.</p>
+      <button class="checkout" type="button" id="checkoutButton">إكمال الحجز والدفع الآمن</button>
+    </section>
+  </div>
+  <button class="floating-cart" type="button" id="floatingCart" hidden><span><b id="floatingCount">0</b> عناصر</span><strong>عرض السلة</strong><span id="floatingTotal">0 ر.س</span></button>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="../catalog.js?v=9"></script>
+  <script src="store.js?v=1"></script>
 </body>
 </html>
