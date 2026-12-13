@@ -54,7 +54,7 @@
   function openCart(){document.getElementById('cartPanel').hidden=false;document.body.style.overflow='hidden';updateCart()}
   function closeCart(){document.getElementById('cartPanel').hidden=true;document.body.style.overflow=''}
   function showToast(message){const toast=document.getElementById('toast');toast.textContent=message;toast.classList.add('is-visible');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>toast.classList.remove('is-visible'),1600)}
-  function checkout(){captureAttribution();localStorage.setItem('biocare_checkout_source','tiktok');location.href='../patient-app.html?source=tiktok&open=booking'}
+  function checkout(){captureAttribution();localStorage.setItem('biocare_checkout_source','tiktok');location.href='https://app.biocaredx.com/?source=tiktok&open=booking'}
 
   document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click',()=>{kind=button.dataset.kind;activeCategory='الكل';visibleCount=PAGE_SIZE;document.querySelectorAll('.tab').forEach(tab=>{const active=tab===button;tab.classList.toggle('is-active',active);tab.setAttribute('aria-selected',String(active))});renderFilters();renderProducts()}));
   search.addEventListener('input',()=>{visibleCount=PAGE_SIZE;renderProducts()});loadMore.addEventListener('click',()=>{visibleCount+=PAGE_SIZE;renderProducts()});
